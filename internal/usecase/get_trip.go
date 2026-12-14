@@ -2,6 +2,7 @@ package usecase
 
 import (
 	"context"
+	"errors"
 	"fmt"
 
 	"github.com/google/uuid"
@@ -22,12 +23,10 @@ func (r *TripReader) GetByID(ctx context.Context, id uuid.UUID) (*Trip, error) {
 
 	trip, err := r.repo.GetByID(ctx, id)
 	if err != nil {
+		if errors.Is(err, ErrTripNotFound) {
+			return nil, err
+		}
 		return nil, fmt.Errorf("TripReader.GetByID: %w", err)
-	}
-
-	// repository не считает отсутствие строки ошибкой - решение принимает сценарий
-	if trip == nil {
-		return nil, fmt.Errorf("%w: id=%s", ErrTripNotFound, id)
 	}
 
 	return trip, nil

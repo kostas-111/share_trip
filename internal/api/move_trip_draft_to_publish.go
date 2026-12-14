@@ -42,10 +42,6 @@ func (h *TripHandler) PublishTrip(c *fiber.Ctx) error {
 		return writeError(c, err)
 	}
 
-	if resp.AlreadyPublished {
-		return c.SendStatus(fiber.StatusNoContent)
-	}
-
 	t := resp.Trip
 	return c.Status(fiber.StatusOK).JSON(PublishTripResponse{
 		ID:             t.ID,
