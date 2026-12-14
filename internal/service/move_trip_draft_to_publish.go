@@ -16,8 +16,7 @@ type PublishTripRequest struct {
 }
 
 type PublishTripResponse struct {
-	Trip             *usecase.Trip
-	AlreadyPublished bool
+	Trip *usecase.Trip
 }
 
 func (s *TripService) PublishTrip(ctx context.Context, req PublishTripRequest) (*PublishTripResponse, error) {
@@ -30,7 +29,7 @@ func (s *TripService) PublishTrip(ctx context.Context, req PublishTripRequest) (
 			Observe(time.Since(started).Seconds())
 	}()
 
-	publishResult, err := s.publisher.Publish(ctx, req.TripID, req.ClientID)
+	trip, err := s.publisher.Publish(ctx, req.TripID, req.ClientID)
 	if err != nil {
 		switch {
 		case errors.Is(err, usecase.ErrValidation):
@@ -41,6 +40,8 @@ func (s *TripService) PublishTrip(ctx context.Context, req PublishTripRequest) (
 			result = "forbidden"
 		case errors.Is(err, usecase.ErrInvalidStatus):
 			result = "conflict"
+		case errors.Is(err, usecase.ErrAlreadyPublished):
+			result = "already_published"
 		default:
 			result = "internal_error"
 		}
@@ -48,12 +49,5 @@ func (s *TripService) PublishTrip(ctx context.Context, req PublishTripRequest) (
 		return nil, err
 	}
 
-	if publishResult.AlreadyPublished {
-		result = "already_published"
-	}
-
-	return &PublishTripResponse{
-		Trip:             publishResult.Trip,
-		AlreadyPublished: publishResult.AlreadyPublished,
-	}, nil
+	return &PublishTripResponse{Trip: trip}, nil
 }

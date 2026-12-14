@@ -28,6 +28,8 @@ type ErrorResponse struct {
 
 func errorStatus(err error) (int, ErrorCode, string) {
 	switch {
+	case errors.Is(err, usecase.ErrAlreadyPublished):
+		return fiber.StatusNoContent, "", ""
 	case errors.Is(err, usecase.ErrValidation):
 		return fiber.StatusBadRequest, CodeValidation, err.Error()
 	case errors.Is(err, usecase.ErrTripNotFound):
@@ -48,6 +50,9 @@ func errorStatus(err error) (int, ErrorCode, string) {
 // отправляет ErrorResponse клиенту.
 func writeError(c *fiber.Ctx, err error) error {
 	status, code, msg := errorStatus(err)
+	if status == fiber.StatusNoContent {
+		return c.SendStatus(status)
+	}
 	if status == fiber.StatusInternalServerError {
 		// клиенту уходит обезличенное сообщение: детали ошибки остаются только в логе
 		logctx.Logger(c.UserContext()).Error(
