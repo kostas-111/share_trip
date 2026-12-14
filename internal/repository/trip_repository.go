@@ -85,7 +85,7 @@ func (r *RepoPg) GetByID(ctx context.Context, id uuid.UUID) (*usecase.Trip, erro
 	)
 	if err != nil {
 		if errors.Is(err, pgx.ErrNoRows) {
-			return nil, nil // not found — не ошибка на уровне БД
+			return nil, fmt.Errorf("%w: trip %s", usecase.ErrTripNotFound, id)
 		}
 		result = "error"
 		return nil, fmt.Errorf("get trip: %w", err)
@@ -117,7 +117,7 @@ func (r *RepoPg) GetByIDForUpdate(ctx context.Context, tx pgx.Tx, id uuid.UUID) 
 	)
 	if err != nil {
 		if errors.Is(err, pgx.ErrNoRows) {
-			return nil, nil // not found — не ошибка на уровне БД
+			return nil, fmt.Errorf("%w: trip %s", usecase.ErrTripNotFound, id)
 		}
 		result = "error"
 		return nil, fmt.Errorf("get trip for update: %w", err)

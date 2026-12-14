@@ -19,4 +19,7 @@ var (
 
 	// 422 - бизнес-правило нарушено при валидных данных
 	ErrUnprocessable = errors.New("unprocessable entity")
+
+	// 204 - повторная публикация уже опубликованной поездки.
+	ErrAlreadyPublished = errors.New("trip already published")
 )

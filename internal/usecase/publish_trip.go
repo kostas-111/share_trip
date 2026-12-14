@@ -14,13 +14,6 @@ type Runner interface {
 	WithTx(ctx context.Context, block func(tx pgx.Tx) error) error
 }
 
-// PublishResult - итог публикации: поездка и признак того, что она уже была
-// опубликована раньше. Повторный вызов ничего не меняет и считается успехом.
-type PublishResult struct {
-	Trip             *Trip
-	AlreadyPublished bool
-}
-
 type TripPublisher struct {
 	repo   TripRepository
 	runner Runner
@@ -36,20 +29,22 @@ func NewTripPublisher(
 }
 
 // Publish переводит поездку DRAFT -> PUBLISHED одной транзакцией:
-// статус, запись истории перехода и событие в outbox.
-func (p *TripPublisher) Publish(ctx context.Context, tripID, clientID uuid.UUID) (*PublishResult, error) {
+// статус, запись истории перехода и событие в outbox. Повторная публикация
+// уже опубликованной поездки ничего не меняет и завершается ErrAlreadyPublished.
+func (p *TripPublisher) Publish(ctx context.Context, tripID, clientID uuid.UUID) (*Trip, error) {
 	if tripID == uuid.Nil {
 		return nil, fmt.Errorf("%w: trip_id is required", ErrValidation)
 	}
 
-	var result *PublishResult
+	var (
+		result           *Trip
+		alreadyPublished bool
+	)
 	err := p.runner.WithTx(ctx, func(tx pgx.Tx) error {
 		trip, err := p.repo.GetByIDForUpdate(ctx, tx, tripID)
 		if err != nil {
+			// ErrTripNotFound приходит из repository и уходит клиенту как 404
 			return err
-		}
-		if trip == nil {
-			return fmt.Errorf("%w: trip %s", ErrTripNotFound, tripID)
 		}
 
 		if trip.ClientID != clientID {
@@ -60,7 +55,8 @@ func (p *TripPublisher) Publish(ctx context.Context, tripID, clientID uuid.UUID)
 		}
 
 		if trip.Status == StatusPublished {
-			result = &PublishResult{Trip: trip, AlreadyPublished: true}
+			result = trip
+			alreadyPublished = true
 			return nil
 		}
 
@@ -90,11 +86,14 @@ func (p *TripPublisher) Publish(ctx context.Context, tripID, clientID uuid.UUID)
 		}
 
 		trip.Status = to
-		result = &PublishResult{Trip: trip}
+		result = trip
 		return nil
 	})
 	if err != nil {
 		return nil, err
+	}
+	if alreadyPublished {
+		return nil, fmt.Errorf("%w: trip %s", ErrAlreadyPublished, tripID)
 	}
 
 	return result, nil
